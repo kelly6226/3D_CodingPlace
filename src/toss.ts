@@ -3,13 +3,26 @@ import { Environment, Share } from '@apps-in-toss/web-framework';
 /** 앱인토스 콘솔에 등록한 appName. 공유 링크(intoss://<appName>)에 들어가요. */
 const TOSS_APP_NAME = 'code-alone-together';
 
-/** 공유 링크로 들어왔을 때 처음 진입 주소에 담긴 방 이름. 없으면 빈 문자열 */
-export function entryRoomParam(): string {
+/** 처음 진입 주소(intoss://…?이름=값)에 담긴 값. 없으면 빈 문자열 */
+function entryParam(name: string): string {
   try {
-    return new URL(Environment.initialURL).searchParams.get('room') ?? '';
+    return new URL(Environment.initialURL).searchParams.get(name) ?? '';
   } catch {
     return '';
   }
+}
+
+/** 공유 링크로 들어왔을 때 처음 진입 주소에 담긴 방 이름. 없으면 빈 문자열 */
+export function entryRoomParam(): string {
+  return entryParam('room');
+}
+
+/**
+ * 어디서 들어왔는지 꼬리표. 콘솔 성장 프로그램의 '이동할 화면'에 ?from=growth처럼 붙여 둔 값이에요.
+ * 꼬리표 없이 들어왔으면 빈 문자열
+ */
+export function entrySource(): string {
+  return entryParam('from');
 }
 
 /** 토스 앱에서 이 방이 바로 열리는 공유 링크 */

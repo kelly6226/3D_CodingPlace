@@ -1,6 +1,11 @@
 // 사용 기록: 사람들이 어디까지 해 보고 어디서 멈추는지 보려고 남기는 기록이에요.
 // 이름·닉네임·채팅 같은 내용은 넣지 않고, 무엇을 눌렀는지와 숫자만 남겨요.
-// 웹(main)은 아무것도 보내지 않아요. 토스 브랜치는 이 파일만 바꿔서 앱인토스 Analytics로 보내요 (콘솔 '이벤트' 메뉴에서 봐요).
+// 웹(main)은 아무것도 보내지 않아요. 토스 브랜치(이 파일)는 앱인토스 Analytics로 보내요 (콘솔 '이벤트' 메뉴에서 봐요).
+// 기록마다 앱인토스가 익명 번호(anonymous_key)를 붙이고, 우리는 어디서 들어왔는지 꼬리표(from)를 붙여요.
+// 실제 출시 환경에서만 쌓이고, 콘솔에서는 출시 다음 날부터 보여요.
+import { Analytics } from '@apps-in-toss/web-framework';
+import { USAGE_LOG_ENABLED } from './config';
+import { entrySource } from './toss';
 
 /** 누르면 남기는 기록 */
 export type UsageClick =
@@ -18,6 +23,24 @@ export type UsageEvent =
 
 export type UsageParams = Record<string, string | number | boolean>;
 
-export function logClick(_name: UsageClick, _params: UsageParams = {}): void {}
+/** 꼬리표 없이 들어온 사람은 'none'으로 묶어요 (콘솔에서 프로모션 유입과 나눠 보려고) */
+const SOURCE = entrySource() || 'none';
 
-export function logEvent(_name: UsageEvent, _params: UsageParams = {}): void {}
+export function logClick(name: UsageClick, params: UsageParams = {}): void {
+  if (!USAGE_LOG_ENABLED) return;
+  sendQuietly(() => Analytics.click({ log_name: name, ...params, from: SOURCE }));
+}
+
+export function logEvent(name: UsageEvent, params: UsageParams = {}): void {
+  if (!USAGE_LOG_ENABLED) return;
+  sendQuietly(() => Analytics.log({ log_name: name, log_type: 'event', params: { ...params, from: SOURCE } }));
+}
+
+/** 기록이 실패해도 화면 동작은 그대로 (기록은 덤이에요) */
+function sendQuietly(send: () => Promise<void> | undefined) {
+  try {
+    void send()?.catch(() => {});
+  } catch {
+    /* 미지원 앱 버전 등: 그냥 넘어가요 */
+  }
+}
