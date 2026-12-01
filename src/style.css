@@ -1052,6 +1052,30 @@ button.log-main:hover,
   color: var(--amber);
   word-break: keep-all;
 }
+/* 짧은 입장 화면의 '닉네임 ○○ · 바꾸고 들어가기' 한 줄 (ui.ts showShortIntro) */
+.intro-as {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.intro-as b {
+  color: var(--fg);
+}
+.intro-as-change {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 .intro-form {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);

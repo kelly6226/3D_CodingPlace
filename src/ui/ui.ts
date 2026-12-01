@@ -366,6 +366,7 @@ export class UI {
   }
 
   // ── 입장 화면 ───────────────────────────────────
+  /** 입장 화면: 장소·방·닉네임·주력 언어·캐릭터를 고르고 들어가요 */
   showIntro(profile: Profile, returning: boolean) {
     const p = { ...profile };
     const nick = h('input', { id: 'nick', maxlength: NICKNAME_MAX, value: p.name, autocomplete: 'off', spellcheck: 'false' });
@@ -389,23 +390,10 @@ export class UI {
       'form',
       {
         class: 'intro-card',
-        onsubmit: async (e: Event) => {
+        onsubmit: (e: Event) => {
           e.preventDefault();
-          if (btn.disabled) return;
-          if (this.rejectBadNick(nick)) return;
-          // 비밀번호 방이면 입장 화면을 닫기 전에 비밀번호부터 확인해요 (못 들어가면 여기 그대로)
-          btn.disabled = true;
-          const unlocked = await this.h.onUnlockRoom();
-          btn.disabled = false;
-          if (!unlocked) return;
-          p.name = nick.value.trim().slice(0, NICKNAME_MAX) || p.name;
-          p.lang = lang.value;
-          this.introWardrobe?.close();
-          $('#intro').classList.add('out');
-          window.setTimeout(() => $('#intro').remove(), 600);
-          this.entered = true;
-          this.closeSheet();
-          this.h.onEnter(p);
+          if (btn.disabled || this.rejectBadNick(nick)) return;
+          void this.submitIntro(() => ({ ...p, name: nick.value.trim().slice(0, NICKNAME_MAX) || p.name, lang: lang.value }));
         },
       },
       h('div', { class: 'intro-kicker', id: 'intro-kicker' }, placeMeta(this.room?.place).tagline),
@@ -431,27 +419,107 @@ export class UI {
       ),
       h('div', { class: 'progress' }, bar),
       btn,
+      this.introFoot(),
+    );
+    this.returning = returning;
+    this.mountIntro(form, btn, bar, returning ? '$ npm run 다시-입장' : '$ npm run 입장');
+  }
+
+  /**
+   * 짧은 입장 화면 (SHORT_INTRO_ENABLED이고 처음 온 사람). 들어갈 방과 '같이 앉기' 버튼만 보여줘요.
+   * 닉네임·캐릭터는 처음 정해 둔 무작위 값 그대로 들어가고, 고르고 싶으면 긴 입장 화면으로 바꿔요.
+   */
+  showShortIntro(profile: Profile) {
+    const btn = h('button', { class: 'enter', id: 'enter', disabled: true }, '문 여는 중…');
+    const bar = h('i');
+    const form = h(
+      'form',
+      {
+        class: 'intro-card',
+        onsubmit: (e: Event) => {
+          e.preventDefault();
+          if (!btn.disabled) void this.submitIntro(() => profile);
+        },
+      },
+      h('div', { class: 'intro-kicker', id: 'intro-kicker' }, placeMeta(this.room?.place).tagline),
+      h('h1', {}, '온라인 모각코'),
+      h('p', { class: 'intro-lead' }, '공부든 일이든, 각자 할 일을 하러 모이는 곳이에요.', h('br'), '빈자리에 앉아 있으면 같이 하는 거예요. 말은 안 해도 괜찮아요.'),
+      h('p', { class: 'intro-note', id: 'intro-note', hidden: !this.introNote }, this.introNote),
+      h('div', { class: 'intro-room', id: 'intro-room' }),
       h(
         'p',
-        { class: 'intro-foot' },
-        '창 하나 켜두면 같이 있는 거예요. 장소마다 배경 소리가 달라요. · ',
-        h('a', { href: FEEDBACK_URL }, '피드백 보내기'),
-        ' · ',
-        h('a', { href: '/privacy.html', target: '_blank', rel: 'noopener' }, '개인정보 처리방침'),
-        h(
-          'span',
-          { id: 'intro-sync', hidden: this.syncState.kind === 'off' },
-          ' · ',
-          h('button', { type: 'button', class: 'sync-intro-link', onclick: () => this.openSync() }, '다른 기기에서 이어하기'),
-        ),
+        { class: 'intro-as' },
+        '닉네임 ',
+        h('b', {}, profile.name),
+        h('button', { type: 'button', class: 'intro-as-change', onclick: () => this.expandIntro(profile) }, '바꾸고 들어가기'),
       ),
+      h('div', { class: 'progress' }, bar),
+      btn,
+      this.introFoot(),
     );
+    this.returning = false;
+    this.mountIntro(form, btn, bar, '같이 앉기');
+  }
+
+  /** 짧은 입장 화면의 '바꾸고 들어가기': 긴 입장 화면으로 바꿔요. 고른 방과 불러온 상태는 그대로예요 */
+  private expandIntro(profile: Profile) {
+    this.redrawIntro(() => this.showIntro(profile, false));
+  }
+
+  private mountIntro(form: HTMLElement, btn: HTMLButtonElement, bar: HTMLElement, enterLabel: string) {
     this.root.append(h('div', { class: 'intro', id: 'intro' }, form));
     this.introBtn = btn;
     this.introBar = bar;
-    this.returning = returning;
+    this.introEnterLabel = enterLabel;
     this.renderIntroPlaces();
     this.renderIntroRoom();
+  }
+
+  /** 입장 화면을 지우고 다시 그려요. 이미 문이 열렸으면(ready) 버튼도 바로 누를 수 있게 */
+  private redrawIntro(show: () => void) {
+    this.introWardrobe?.close();
+    this.introWardrobe = null;
+    document.getElementById('intro')?.remove();
+    show();
+    if (this.isReady) this.ready();
+    else this.setProgress(this.progress);
+  }
+
+  /**
+   * 입장 버튼을 눌렀을 때 (두 입장 화면이 같이 써요).
+   * 비밀번호 방이면 입장 화면을 닫기 전에 비밀번호부터 확인해요 (못 들어가면 여기 그대로). profile은 확인을 지난 뒤에 읽어요
+   */
+  private async submitIntro(profile: () => Profile) {
+    const btn = this.introBtn;
+    if (!btn) return;
+    btn.disabled = true;
+    const unlocked = await this.h.onUnlockRoom();
+    btn.disabled = false;
+    if (!unlocked) return;
+    this.introWardrobe?.close();
+    $('#intro').classList.add('out');
+    window.setTimeout(() => $('#intro').remove(), 600);
+    this.entered = true;
+    this.closeSheet();
+    this.h.onEnter(profile());
+  }
+
+  /** 입장 화면 맨 아래 한 줄: 피드백, 처리방침, 이어하기 */
+  private introFoot() {
+    return h(
+      'p',
+      { class: 'intro-foot' },
+      '창 하나 켜두면 같이 있는 거예요. 장소마다 배경 소리가 달라요. · ',
+      h('a', { href: FEEDBACK_URL }, '피드백 보내기'),
+      ' · ',
+      h('a', { href: '/privacy.html', target: '_blank', rel: 'noopener' }, '개인정보 처리방침'),
+      h(
+        'span',
+        { id: 'intro-sync', hidden: this.syncState.kind === 'off' },
+        ' · ',
+        h('button', { type: 'button', class: 'sync-intro-link', onclick: () => this.openSync() }, '다른 기기에서 이어하기'),
+      ),
+    );
   }
 
   /**
@@ -610,6 +678,8 @@ export class UI {
   private introBtn: HTMLButtonElement | null = null;
   private introBar: HTMLElement | null = null;
   private returning = false;
+  /** 문이 열렸을 때(ready) 입장 버튼 글자. 입장 화면마다 달라요 */
+  private introEnterLabel = '';
   private progress = 0;
   private isReady = false;
 
@@ -630,11 +700,7 @@ export class UI {
   /** 입장하기 전에 프로필이 바뀌면(다른 기기에서 이어받았을 때) 입장 화면을 새 프로필로 다시 그려요 */
   replaceIntroProfile(profile: Profile) {
     if (this.entered) return;
-    this.introWardrobe?.close();
-    document.getElementById('intro')?.remove();
-    this.showIntro(profile, true);
-    if (this.isReady) this.ready();
-    else this.setProgress(this.progress);
+    this.redrawIntro(() => this.showIntro(profile, true));
   }
 
   ready() {
@@ -642,7 +708,7 @@ export class UI {
     this.setProgress(1);
     if (this.introBtn) {
       this.introBtn.disabled = false;
-      this.introBtn.textContent = this.returning ? '$ npm run 다시-입장' : '$ npm run 입장';
+      this.introBtn.textContent = this.introEnterLabel;
       this.introBtn.focus({ preventScroll: true });
     }
   }
