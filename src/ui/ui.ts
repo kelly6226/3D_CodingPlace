@@ -7,6 +7,7 @@ import {
   DEFAULT_NOISE,
   EMOTES,
   FEEDBACK_URL,
+  FIRST_GOAL_MINUTES,
   FOCUS_STATUS_ID,
   INTRO_LEAD,
   LANGS,
@@ -36,7 +37,7 @@ import type { Look } from '../look';
 import type { Commit, NewRoom, PeerState, RoomToday } from '../net/types';
 import { BLOCKED_WORDS_REASON, hasBadWord } from '../net/badwords';
 import { studyTodayAt } from '../studyClock';
-import { BREAK_MINUTES, FOCUS_MINUTES, type SessionState } from '../together/session';
+import { BREAK_MINUTES, FOCUS_MINUTES, clockText, type SessionState } from '../together/session';
 import type { ChatNotifyState } from './awayAlerts';
 import { $, h } from './dom';
 import {
@@ -63,6 +64,8 @@ import { currentChatLayout, onChatLayoutChange } from './chatLayout';
 import { Wardrobe, type LookPreviewHandle } from './wardrobe';
 import { renderSyncSheet, syncSheetTitle, type SyncArrival } from './syncSheet';
 import { logClick } from '../usageLog';
+import { addDaysKst, currentStreak } from '../studyDays';
+import { TimerScreen } from './timerScreen';
 import { canShareLink, isKakaoInApp } from '../sync/env';
 import type { SyncOutcome, SyncPreviewResult, SyncState } from '../sync/deviceSync';
 import {
@@ -147,6 +150,10 @@ export interface UIHandlers {
   onWave(id: string): void;
   /** ⚙️의 '처음 안내 다시 보기' */
   onReplayTips(): void;
+  /** 타이머 화면을 열었을 때. 화면 꺼짐을 막았으면 true */
+  onTimerScreenOpen(): Promise<boolean>;
+  /** 타이머 화면을 닫았을 때 */
+  onTimerScreenClose(): void;
   /** 커밋 신고 버튼을 눌렀을 때 (확인 창은 main.ts가 띄워요) */
   onReportCommit(c: Commit): void;
   onFocusPeer(id: string): void;
@@ -218,6 +225,11 @@ export class UI {
   private introWardrobe: Wardrobe | null = null;
   /** 입장 화면 소개 아래 한 줄 (입장 화면을 다시 그려도 남게 들고 있어요) */
   private introNote = '';
+  private timerScreen = new TimerScreen(() => this.h.onTimerScreenClose());
+  /** 오늘 쌓은 시간(ms). 타이머 화면에 보여줘요 */
+  private studyTodayMs = 0;
+  /** 첫 목표까지 남은 시간(ms). 처음 온 사람이 아니거나 이미 이뤘으면 null */
+  private firstGoalLeftMs: number | null = null;
   /** 시점이 처음에서 벗어났거나 내 캐릭터를 따라가는 중이면 true (시점 버튼이 어느 쪽으로 가는지) */
   private viewAway = false;
   /** 지금 정각 세션 (main.ts가 매초 알려줘요) */
@@ -268,12 +280,20 @@ export class UI {
         ),
         // 정각 모각코: 누르면 시트. 처음엔 빨간 점을 찍어 눌러 보게 해요
         h(
-          'button',
-          { type: 'button', class: 'session-pill', id: 'session-btn', onclick: () => this.toggleSheet('together') },
-          h('i', { class: 'session-light', 'aria-hidden': 'true' }),
-          h('span', { id: 'session-text' }, ''),
-          h('i', { class: 'new-dot', id: 'session-dot', hidden: hasSeenTogether(), 'aria-hidden': 'true' }),
+          'div',
+          { class: 'session-row' },
+          h(
+            'button',
+            { type: 'button', class: 'session-pill', id: 'session-btn', onclick: () => this.toggleSheet('together') },
+            h('i', { class: 'session-light', 'aria-hidden': 'true' }),
+            h('span', { id: 'session-text' }, ''),
+            h('i', { class: 'new-dot', id: 'session-dot', hidden: hasSeenTogether(), 'aria-hidden': 'true' }),
+          ),
+          // 폰을 세워 두거나 화면 한쪽에 띄워 두고 볼 큰 타이머 (ui/timerScreen.ts)
+          h('button', { type: 'button', class: 'timer-btn', id: 'timer-btn', onclick: () => void this.openTimerScreen() }, '타이머 화면'),
         ),
+        // 처음 온 사람의 첫 목표까지 남은 시간 (setFirstGoal이 켜고 꺼요)
+        h('div', { class: 'first-goal-pill', id: 'first-goal', hidden: true }, ''),
         h('div', { class: 'mode-pill', id: 'mode', hidden: true }, ''),
       ),
       // 오른쪽 위: 설정
@@ -749,6 +769,7 @@ export class UI {
   setPeers(peers: PeerState[]) {
     this.peers = peers;
     $('#count').textContent = String(peers.length + 1);
+    this.paintTimerScreen();
     if (this.sheet === 'people') this.renderSheet();
   }
 
@@ -868,6 +889,8 @@ export class UI {
 
   /** 위쪽에 오늘 누적 공부 시간을 보여줘요. 1분 넘기 전엔 아직 숨겨요 */
   setStudyToday(ms: number) {
+    this.studyTodayMs = ms;
+    this.paintTimerScreen();
     const el = $('#study-today');
     el.hidden = ms < 60e3;
     el.textContent = `오늘 ${elapsedText(ms)}째`;
@@ -935,9 +958,35 @@ export class UI {
     document.getElementById('arcade-btn')?.classList.toggle('break', s.phase === 'break');
     const intro = document.getElementById('ir-session');
     if (intro) intro.textContent = sessionIntroText(s, now);
+    this.paintTimerScreen();
     if (this.sheet !== 'together') return;
     if (phaseChanged) this.renderSheet();
     else paintSessionSection($('#sheet'), s, now);
+  }
+
+  /** 첫 목표까지 남은 시간. null이면 감춰요 */
+  setFirstGoal(leftMs: number | null) {
+    this.firstGoalLeftMs = leftMs;
+    const el = $('#first-goal');
+    el.hidden = leftMs === null;
+    if (leftMs !== null) el.textContent = `첫 ${FIRST_GOAL_MINUTES}분까지 ${clockText(leftMs)}`;
+    this.paintTimerScreen();
+  }
+
+  private async openTimerScreen() {
+    if (!this.session || this.timerScreen.isOpen) return;
+    this.closeSheet();
+    logClick('timer_screen_open');
+    this.timerScreen.open(this.timerView(this.session));
+    this.timerScreen.setScreenKeptOn(await this.h.onTimerScreenOpen());
+  }
+
+  private paintTimerScreen() {
+    if (this.session && this.timerScreen.isOpen) this.timerScreen.paint(this.timerView(this.session));
+  }
+
+  private timerView(session: SessionState) {
+    return { session, peopleHere: this.peers.length + 1, studyTodayMs: this.studyTodayMs, firstGoalLeftMs: this.firstGoalLeftMs };
   }
 
   setViewState({ moved, following }: ViewState) {
@@ -2313,29 +2362,11 @@ function weekdayKst(dateStr: string): number {
   return new Date(`${dateStr}T00:00:00+09:00`).getUTCDay();
 }
 
-/** KST 기준 날짜 문자열에 날짜를 더하거나 빼요 */
-function addDaysKst(dateStr: string, delta: number): string {
-  const d = new Date(`${dateStr}T00:00:00+09:00`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return kstDate(d);
-}
-
 /** KST 날짜 문자열 둘 사이의 날짜 수 (b - a) */
 function daysBetweenKst(a: string, b: string): number {
   const ta = new Date(`${a}T00:00:00+09:00`).getTime();
   const tb = new Date(`${b}T00:00:00+09:00`).getTime();
   return Math.round((tb - ta) / 86400e3);
-}
-
-/** 오늘(아직 기록이 없으면 어제)부터 거슬러 올라가며 끊기지 않고 공부한 날 수 */
-function currentStreak(history: Record<string, number>, today: string): number {
-  let d = (history[today] ?? 0) > 0 ? today : addDaysKst(today, -1);
-  let streak = 0;
-  while ((history[d] ?? 0) > 0) {
-    streak++;
-    d = addDaysKst(d, -1);
-  }
-  return streak;
 }
 
 function studyLevel(ms: number): 0 | 1 | 2 | 3 | 4 {

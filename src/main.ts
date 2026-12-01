@@ -6,6 +6,7 @@ import {
   DEFAULT_NAMES,
   DEFAULT_ROOM,
   DEVICE_SYNC_ENABLED,
+  FIRST_GOAL_MINUTES,
   FOCUS_STATUS_ID,
   MINIGAMES_ENABLED,
   PRESENCE_LAG_MS,
@@ -49,6 +50,8 @@ import { RoomTimeReporter } from './together/roomTime';
 import { SeatTimeReporter } from './together/seatTime';
 import { BREAK_MINUTES, FOCUS_MINUTES, SESSION_DONE_MIN_MS, sessionAt, watchSession, type SessionState } from './together/session';
 import { logEvent } from './usageLog';
+import { keepScreenOn } from './screenAwake';
+import { currentStreak, totalStudyMs } from './studyDays';
 import { hasRoomRecord, hourLabel, roomTodaySentence, seatTraceLine } from './ui/together';
 import { Tips, type TipStep } from './ui/tips';
 import { AwayChatAlerts, chatNotifyState, turnOnChatNotify, type ChatNotifyState } from './ui/awayAlerts';
@@ -483,6 +486,8 @@ async function enter(p: store.Profile) {
   if (outfitVaried) {
     window.setTimeout(() => ui.toast(OUTFIT_VARIED_NOTICE, 'info', OUTFIT_VARIED_NOTICE_MS), NUDGE_DELAY_MS);
   }
+  updateFirstGoal();
+  noticeStreak();
   if (arcadeFromUrl) {
     openArcadeFromUrl(arcadeFromUrl.game, firstVisit);
     return;
@@ -491,6 +496,80 @@ async function enter(p: store.Profile) {
     await wait(TIPS_DELAY_MS);
     showTips(SHORT_INTRO_ENABLED ? shortTipSteps() : allTipSteps());
   }
+}
+
+// ── 다시 오게 하는 것들 (2026-12-01) ───────────────────
+// 첫 목표: 처음 온 사람이 첫 칸(정각 모각코 40분)보다 빨리 '해냈다'를 느끼게 해요.
+// 연속 기록: 어제도 왔으면 이어 가는 중이라고 알려요. 아는 얼굴: 전에 같이 했던 사람이 있으면 알려요.
+
+const FIRST_GOAL_MS = FIRST_GOAL_MINUTES * 60e3;
+
+/**
+ * 처음 온 사람이 첫 목표를 넘겼는지 볼 때 이만큼까지는 '방금 채웠다'로 봐요.
+ * 이 기능이 생기기 전부터 쓰던 사람(기록이 이미 넉넉한 사람)은 축하 없이 넘어가게 하려고요
+ */
+const FIRST_GOAL_CELEBRATE_WITHIN_MS = FIRST_GOAL_MS / 2;
+
+/** 첫 목표까지 남은 시간을 보여주고, 채웠으면 한 번 축하하고 기록해요 (그다음엔 다시 안 보여요) */
+function updateFirstGoal() {
+  if (store.isFirstGoalDone()) {
+    ui.setFirstGoal(null);
+    return;
+  }
+  const left = FIRST_GOAL_MS - totalStudyMs(store.getStudyHistory());
+  if (left > 0) {
+    ui.setFirstGoal(left);
+    return;
+  }
+  const justReached = -left < FIRST_GOAL_CELEBRATE_WITHIN_MS;
+  store.markFirstGoalDone();
+  ui.setFirstGoal(null);
+  if (!justReached || !self) return;
+  logEvent('first_goal_done');
+  meAvatar().emote('🎉', `첫 ${FIRST_GOAL_MINUTES}분`);
+  ui.notify(`첫 ${FIRST_GOAL_MINUTES}분을 같이 했어요. 정각 모각코를 끝까지 하면 오늘 칸이 채워져요`, 'good', 6000);
+}
+
+/** 어제까지 이어 온 날이 있으면 하루 한 번 알려요 */
+function noticeStreak() {
+  const history = store.getStudyHistory();
+  const today = store.kstDate();
+  const streak = currentStreak(history, today);
+  const studiedToday = (history[today] ?? 0) > 0;
+  // 오늘 이미 했으면 2일째부터, 아직이면 어제까지 하루라도 있으면
+  const worth = studiedToday ? streak >= 2 : streak >= 1;
+  if (!worth || !store.takeStreakNotice()) return;
+  window.setTimeout(() => ui.notify(streakText(streak, studiedToday), 'good', 5000), STREAK_NOTICE_DELAY_MS);
+}
+
+function streakText(streak: number, studiedToday: boolean): string {
+  if (studiedToday) return `🔥 연속 ${streak}일째 모각코예요`;
+  if (streak === 1) return '🔥 어제도 왔네요. 오늘도 하면 2일 연속이에요';
+  return `🔥 어제까지 ${streak}일 연속이에요. 오늘도 이어 가요`;
+}
+
+/** 다른 자리 안내와 겹치지 않게 조금 늦게 */
+const STREAK_NOTICE_DELAY_MS = 4000;
+
+/** 이번 접속에서 아는 얼굴 안내를 했는지 (사람이 여럿이어도 한 번만) */
+let knownFaceNoticed = false;
+
+/** 예전 접속에서 만난 적 있는 사람이면 알려요. markPeerMet 전에 불러야 '예전에 만난 사람'만 골라요 */
+function noticeKnownFace(p: PeerState) {
+  if (knownFaceNoticed || store.getPeerMeetCount(p.id) < 1) return;
+  knownFaceNoticed = true;
+  ui.notify(`👋 전에 같이 했던 ${p.name}님도 와 있어요`);
+}
+
+/** 타이머 화면을 보는 동안은 3D를 그리지 않고(배터리), 화면이 꺼지지 않게 해요 */
+function openTimerScreen(): Promise<boolean> {
+  world.pause();
+  return keepScreenOn(true);
+}
+
+function closeTimerScreen() {
+  world.resume();
+  void keepScreenOn(false);
 }
 
 // ── 처음 안내 ──────────────────────────────────────
@@ -516,21 +595,21 @@ const seatTip = (): TipStep => ({
 const sessionTarget = () => document.getElementById('session-btn');
 
 /**
- * 짧은 입장 화면을 켠 곳(SHORT_INTRO_ENABLED, 토스 앱)에서 처음 온 사람에게는 두 장만: 자리, 그리고 다시 올 이유(정각 모각코·오늘 칸·매일 올 시간).
+ * 짧은 입장 화면을 켠 곳(SHORT_INTRO_ENABLED, 토스 앱)에서 처음 온 사람에게는 두 장만: 자리, 그리고 타이머 화면(정각 모각코 규칙 포함).
  * 잠깐 구경하러 온 사람이 많아서 메모 다섯 장을 다 넘기기 전에 나가요. 나머지는 ⚙️ '처음 안내 다시 보기'에 있어요.
  * '바꾸고 들어가기'로 긴 입장 화면을 거쳐 들어와도 같아요 (입장 화면과 따로 정해서 단순하게)
  */
 function shortTipSteps(): TipStep[] {
-  return [
-    seatTip(),
-    {
-      emoji: '⏱',
-      title: '정각마다 같이 시작해요',
-      body: `매시 정각부터 ${FOCUS_MINUTES}분 집중하고 ${BREAK_MINUTES}분 쉬어요. 한 번 끝까지 하면 오늘 칸이 하나 채워져요. 누르면 매일 올 시간도 정해 둘 수 있어요.`,
-      target: sessionTarget,
-    },
-  ];
+  return [seatTip(), timerTip()];
 }
+
+/** 타이머 화면 안내. 정각 모각코 규칙도 같이 알려줘요 (짧은 안내에선 이게 마지막 장이라서) */
+const timerTip = (): TipStep => ({
+  emoji: '⏱',
+  title: '타이머 화면으로 같이 집중해요',
+  body: `폰을 세워 두거나 화면 한쪽에 띄워 두고 '타이머 화면'을 누르면, 화면이 꺼지지 않고 남은 시간만 크게 보여요. 매시 정각부터 ${FOCUS_MINUTES}분 집중, ${BREAK_MINUTES}분 휴식이고, 끝까지 하면 오늘 칸이 채워져요.`,
+  target: () => document.getElementById('timer-btn'),
+});
 
 function allTipSteps(): TipStep[] {
   return [
@@ -541,6 +620,7 @@ function allTipSteps(): TipStep[] {
       body: `매시 정각부터 ${FOCUS_MINUTES}분 집중하고 ${BREAK_MINUTES}분 쉬어요. 누르면 오늘 이 방 기록과 사람 많은 시간을 볼 수 있어요.`,
       target: sessionTarget,
     },
+    timerTip(),
     {
       emoji: '💬',
       title: '한마디 걸어 보기',
@@ -1112,6 +1192,7 @@ function onPeers(presencePeers: PeerState[]) {
   for (const p of peers) {
     if (!metThisSession.has(p.id)) {
       metThisSession.add(p.id);
+      noticeKnownFace(p);
       store.markPeerMet(p.id);
     }
     const prev = known.get(p.id);
@@ -1301,6 +1382,7 @@ function addStudyTime(ms: number) {
   const total = store.addStudyMs(ms);
   store.addSyncMineMs(ms);
   ui.setStudyToday(total);
+  updateFirstGoal();
   const now = Date.now();
   if (Math.abs(studyTodayAt(self.studySince, now) - total) > STUDY_SINCE_DRIFT_MS) shareStudyTime(total, now);
 }
@@ -1548,6 +1630,8 @@ ui.bind({
   onSyncOpenExternal: openSyncExternal,
   onSyncPreview: (code) => deviceSync!.preview(code),
   onReplayTips: () => showTips(),
+  onTimerScreenOpen: openTimerScreen,
+  onTimerScreenClose: closeTimerScreen,
   onWave: (id) => {
     emote('wave', id);
     const a = world.avatars.get(id);

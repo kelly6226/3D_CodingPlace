@@ -60,6 +60,10 @@ interface Saved {
   syncJustJoined?: boolean;
   /** '다른 기기에서도 이어 쓰려면' 안내를 마지막으로 보여준 날과 지금까지 보여준 횟수 */
   syncNudged?: { date: string; count: number };
+  /** 처음 온 사람의 첫 목표(FIRST_GOAL_MINUTES)를 이뤘는지 (이미 기록이 많던 사람도 처음 확인할 때 true로) */
+  firstGoalDone?: boolean;
+  /** '연속 N일째' 안내를 마지막으로 보여준 날 (하루 한 번만) */
+  streakNoticed?: string;
   /** 마지막으로 앉았던 방과 자리. 다시 들어오면 그 자리가 비어 있을 때 거기에 앉혀요 */
   lastSeat?: { room: string; seat: string };
 }
@@ -384,6 +388,25 @@ export function markRoomVisit(slug: string): boolean {
   const rooms = cache.visited?.date === d ? cache.visited.rooms : [];
   if (rooms.includes(slug)) return false;
   cache.visited = { date: d, rooms: [...rooms, slug].slice(-VISITED_ROOMS_MAX) };
+  persist();
+  return true;
+}
+
+export function isFirstGoalDone(): boolean {
+  return cache.firstGoalDone === true;
+}
+
+export function markFirstGoalDone() {
+  if (cache.firstGoalDone) return;
+  cache.firstGoalDone = true;
+  persist();
+}
+
+/** 오늘 아직 연속 기록 안내를 안 했으면 true를 돌려주고 했다고 기억해요 */
+export function takeStreakNotice(): boolean {
+  const d = kstDate();
+  if (cache.streakNoticed === d) return false;
+  cache.streakNoticed = d;
   persist();
   return true;
 }
