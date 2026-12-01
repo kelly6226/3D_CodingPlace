@@ -527,7 +527,7 @@ function updateFirstGoal() {
   if (!justReached || !self) return;
   logEvent('first_goal_done');
   meAvatar().emote('🎉', `첫 ${FIRST_GOAL_MINUTES}분`);
-  ui.notify(`첫 ${FIRST_GOAL_MINUTES}분을 같이 했어요. 정각 모각코를 끝까지 하면 오늘 칸이 채워져요`, 'good', 6000);
+  ui.notify(`첫 ${FIRST_GOAL_MINUTES}분 채웠어요. 정각 모각코를 끝까지 하면 오늘 칸이 채워져요`, 'good', 6000);
 }
 
 /** 어제까지 이어 온 날이 있으면 하루 한 번 알려요 */
@@ -544,8 +544,8 @@ function noticeStreak() {
 
 function streakText(streak: number, studiedToday: boolean): string {
   if (studiedToday) return `🔥 연속 ${streak}일째 모각코예요`;
-  if (streak === 1) return '🔥 어제도 왔네요. 오늘도 하면 2일 연속이에요';
-  return `🔥 어제까지 ${streak}일 연속이에요. 오늘도 이어 가요`;
+  if (streak === 1) return '🔥 어제도 왔네요. 오늘 하면 2일 연속이에요';
+  return `🔥 어제까지 ${streak}일 연속이에요`;
 }
 
 /** 다른 자리 안내와 겹치지 않게 조금 늦게 */

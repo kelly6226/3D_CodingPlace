@@ -278,16 +278,16 @@ button {
 .timer-btn:hover {
   background: rgba(30, 36, 54, 0.9);
 }
-/* 처음 온 사람의 첫 목표까지 남은 시간 */
+/* 처음 온 사람의 첫 목표까지 남은 시간. 다른 HUD 알약과 같은 바탕에 숫자만 고정폭 */
 .first-goal-pill {
-  font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(38, 166, 65, 0.16);
-  border: 1px solid rgba(57, 211, 83, 0.45);
-  color: #b7f5c2;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  color: var(--muted);
 }
 .mode-pill {
   font-size: 11.5px;
@@ -1136,6 +1136,11 @@ button.log-main:hover,
   font-size: 11.5px;
 }
 /* 옷장이 길어져도 들어가기 버튼은 늘 보이게 */
+/* 짧은 입장 화면의 '같이 앉기'는 한글이라 기본 글꼴로 (긴 화면의 '$ npm run 입장'은 고정폭 그대로) */
+.enter.enter-plain {
+  font-family: var(--font);
+  letter-spacing: 0;
+}
 .intro-card .enter {
   position: sticky;
   bottom: 8px;
@@ -3843,7 +3848,7 @@ button.place-name {
   color: #a19c93;
 }
 .ts-goal {
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   color: #9fe3ab;
 }
 .ts-awake-note {
