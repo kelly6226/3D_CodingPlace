@@ -61,6 +61,7 @@ import { applyChatSize, createChatResizeGrip } from './chatResize';
 import { currentChatLayout, onChatLayoutChange } from './chatLayout';
 import { Wardrobe, type LookPreviewHandle } from './wardrobe';
 import { renderSyncSheet, syncSheetTitle, type SyncArrival } from './syncSheet';
+import { logClick } from '../usageLog';
 import { canShareLink, isKakaoInApp } from '../sync/env';
 import type { SyncOutcome, SyncPreviewResult, SyncState } from '../sync/deviceSync';
 import {
@@ -393,6 +394,7 @@ export class UI {
         onsubmit: (e: Event) => {
           e.preventDefault();
           if (btn.disabled || this.rejectBadNick(nick)) return;
+          logClick('intro_enter', { intro: 'full', returning });
           void this.submitIntro(() => ({ ...p, name: nick.value.trim().slice(0, NICKNAME_MAX) || p.name, lang: lang.value }));
         },
       },
@@ -438,7 +440,9 @@ export class UI {
         class: 'intro-card',
         onsubmit: (e: Event) => {
           e.preventDefault();
-          if (!btn.disabled) void this.submitIntro(() => profile);
+          if (btn.disabled) return;
+          logClick('intro_enter', { intro: 'short', returning: false });
+          void this.submitIntro(() => profile);
         },
       },
       h('div', { class: 'intro-kicker', id: 'intro-kicker' }, placeMeta(this.room?.place).tagline),
@@ -463,6 +467,7 @@ export class UI {
 
   /** 짧은 입장 화면의 '바꾸고 들어가기': 긴 입장 화면으로 바꿔요. 고른 방과 불러온 상태는 그대로예요 */
   private expandIntro(profile: Profile) {
+    logClick('intro_expand');
     this.redrawIntro(() => this.showIntro(profile, false));
   }
 
@@ -904,7 +909,9 @@ export class UI {
     const pick = (hour: number | null) => {
       setMyHour(hour);
       this.renderSheet();
-      if (hour !== null) this.toast(`매일 ${hourLabel(hour)}로 정했어요`, 'good');
+      if (hour === null) return;
+      logClick('my_hour_set', { hour });
+      this.toast(`매일 ${hourLabel(hour)}로 정했어요`, 'good');
     };
     const myHourSection = renderMyHourSection(view, myHour, { pick, roomLink: roomUrl(this.room?.slug ?? DEFAULT_ROOM) });
     // 데모 모드는 방 기록이 없어서, 빈 칸을 두 개 보여주는 대신 한 줄로 알려요
