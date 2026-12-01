@@ -48,6 +48,7 @@ import { kakaoExternalUrl } from './sync/env';
 import { RoomTimeReporter } from './together/roomTime';
 import { SeatTimeReporter } from './together/seatTime';
 import { BREAK_MINUTES, FOCUS_MINUTES, SESSION_DONE_MIN_MS, sessionAt, watchSession, type SessionState } from './together/session';
+import { logEvent } from './usageLog';
 import { hasRoomRecord, hourLabel, roomTodaySentence, seatTraceLine } from './ui/together';
 import { Tips, type TipStep } from './ui/tips';
 import { AwayChatAlerts, chatNotifyState, turnOnChatNotify, type ChatNotifyState } from './ui/awayAlerts';
@@ -1442,6 +1443,7 @@ function onSessionPhaseChange(next: SessionState, prev: SessionState) {
   const nextStart = hourLabel((next.hour + 1) % 24);
   if (finished) {
     const n = store.addSessionDone();
+    logEvent('session_done', { count: n });
     meAvatar().emote('✅', `${n}칸째`);
     ui.notify(`오늘 ${n}칸째 채웠어요. ${BREAK_MINUTES}분 쉬고 ${nextStart}에 다시 시작해요`, 'good', 6000);
     // 한 칸 채운 직후에 안내를 하나만: 아직 내 시간을 안 정했으면 그것부터, 아니면 이어하기
