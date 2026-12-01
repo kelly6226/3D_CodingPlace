@@ -43,6 +43,9 @@ export const SHORT_INTRO_ENABLED = false;
  */
 export const INTRO_LEAD: readonly [string, string] = ['모여서 각자 코딩해요. 빈자리에 앉아 할 일을 하면 돼요.', '말은 안 해도 괜찮아요.'];
 
+/** 처음 온 사람의 첫 목표: 이만큼 같이 하면 축하해요. 첫 칸(정각 모각코 40분)보다 빨리 오는 작은 목표예요 (2026-12-01) */
+export const FIRST_GOAL_MINUTES = 10;
+
 /** 브라우저 탭 제목: 기본 방은 사이트 제목, 다른 방은 방 이름을 앞에 */
 export const pageTitle = (room: { slug: string; name: string }) => (room.slug === DEFAULT_ROOM ? SITE.title : `${room.name} · ${SITE.name}`);
 

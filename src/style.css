@@ -259,6 +259,36 @@ button {
 .live.offline {
   background: var(--danger);
 }
+/* 정각 모각코 알약 + 타이머 화면 버튼 한 줄 (ui.ts) */
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.timer-btn {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+.timer-btn:hover {
+  background: rgba(30, 36, 54, 0.9);
+}
+/* 처음 온 사람의 첫 목표까지 남은 시간 */
+.first-goal-pill {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(38, 166, 65, 0.16);
+  border: 1px solid rgba(57, 211, 83, 0.45);
+  color: #b7f5c2;
+}
 .mode-pill {
   font-size: 11.5px;
   padding: 4px 10px;
@@ -3710,4 +3740,96 @@ button.place-name {
   display: flex;
   flex: none;
   gap: 6px;
+}
+
+/* ── 타이머 화면 (src/ui/timerScreen.ts) ─────────────────────
+   폰을 세워 두고 오래 켜 두는 화면이라 검은 바탕에 어두운 글자로 (OLED 배터리·눈부심) */
+.timer-screen {
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: calc(28px + var(--safe-t)) calc(24px + var(--safe-r)) calc(28px + var(--safe-b)) calc(24px + var(--safe-l));
+  border: 0;
+  background: #000;
+  color: #c9c4ba;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  text-align: center;
+}
+.timer-screen::backdrop {
+  background: #000;
+}
+.ts-main p,
+.ts-side p {
+  margin: 0;
+}
+.ts-phase {
+  font-size: 15px;
+  color: var(--mint);
+  opacity: 0.8;
+}
+.timer-screen.break .ts-phase {
+  color: var(--amber);
+}
+.ts-clock {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(64px, 22vw, 168px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #e9e4d9;
+}
+.ts-next {
+  margin-top: 6px !important;
+  font-size: 14px;
+  color: #8d8a84;
+}
+.ts-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: #a19c93;
+}
+.ts-goal {
+  font-family: var(--mono);
+  color: #9fe3ab;
+}
+.ts-awake-note {
+  max-width: 320px;
+  margin: 0;
+  font-size: 12px;
+  color: #77736c;
+  word-break: keep-all;
+}
+.ts-back {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #a19c93;
+  font-size: 14px;
+}
+.ts-back:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+/* 가로로 세워 두면 시계와 정보를 나란히 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .timer-screen {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 16px 40px;
+  }
+  .ts-clock {
+    font-size: clamp(56px, 18vh, 140px);
+  }
 }

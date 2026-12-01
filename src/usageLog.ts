@@ -9,12 +9,16 @@ export type UsageClick =
   /** 짧은 입장 화면의 '바꾸고 들어가기' */
   | 'intro_expand'
   /** 매일 올 시간을 정함. hour: 0~23 (KST) */
-  | 'my_hour_set';
+  | 'my_hour_set'
+  /** 타이머 화면 열기 */
+  | 'timer_screen_open';
 
 /** 누르지 않아도 일어나면 남기는 기록 */
 export type UsageEvent =
   /** 정각 모각코 한 번을 끝까지 함. count: 오늘 몇 번째 */
-  'session_done';
+  | 'session_done'
+  /** 처음 온 사람이 첫 목표(FIRST_GOAL_MINUTES)를 채움 */
+  | 'first_goal_done';
 
 export type UsageParams = Record<string, string | number | boolean>;
 
