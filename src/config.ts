@@ -53,7 +53,7 @@ export const USAGE_LOG_ENABLED = true;
  * 입장 화면 소개 두 줄. 긴 입장 화면과 짧은 입장 화면이 같이 써요 (처음 온 사람과 다시 온 사람이 같은 소개를 봐요).
  * 토스 앱은 개발자가 아닌 사람이 많이 들어와서 '공부든 일이든'으로 넓혀요 (toss-appinToss 브랜치, 2026-12-01).
  */
-export const INTRO_LEAD: readonly [string, string] = ['모여서 각자 코딩해요. 빈자리에 앉아 할 일을 하면 돼요.', '말은 안 해도 괜찮아요.'];
+export const INTRO_LEAD: readonly [string, string] = ['공부든 일이든, 각자 할 일을 하러 모이는 곳이에요.', '빈자리에 앉아 있으면 같이 하는 거예요. 말은 안 해도 괜찮아요.'];
 
 /** 브라우저 탭 제목: 기본 방은 사이트 제목, 다른 방은 방 이름을 앞에 */
 export const pageTitle = (room: { slug: string; name: string }) => (room.slug === DEFAULT_ROOM ? SITE.title : `${room.name} · ${SITE.name}`);
