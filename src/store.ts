@@ -60,6 +60,8 @@ interface Saved {
   syncJustJoined?: boolean;
   /** '다른 기기에서도 이어 쓰려면' 안내를 마지막으로 보여준 날과 지금까지 보여준 횟수 */
   syncNudged?: { date: string; count: number };
+  /** 마지막으로 앉았던 방과 자리. 다시 들어오면 그 자리가 비어 있을 때 거기에 앉혀요 */
+  lastSeat?: { room: string; seat: string };
 }
 
 /** 이 기기가 이어하기 코드로 연결된 상태 */
@@ -384,6 +386,18 @@ export function markRoomVisit(slug: string): boolean {
   cache.visited = { date: d, rooms: [...rooms, slug].slice(-VISITED_ROOMS_MAX) };
   persist();
   return true;
+}
+
+/** 이 방에서 마지막으로 앉았던 자리 id. 다른 방이었거나 없으면 null */
+export function getLastSeat(room: string): string | null {
+  const last = cache.lastSeat;
+  return last && last.room === room && typeof last.seat === 'string' ? last.seat : null;
+}
+
+export function setLastSeat(room: string, seat: string) {
+  if (cache.lastSeat?.room === room && cache.lastSeat.seat === seat) return;
+  cache.lastSeat = { room, seat };
+  persist();
 }
 
 /** 내 모각코 시간 (KST 0~23시). 없으면 null */

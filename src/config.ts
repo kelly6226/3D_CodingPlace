@@ -36,6 +36,13 @@ export const DEVICE_SYNC_ENABLED = true;
  */
 export const SYNC_LINK_ORIGIN = 'https://code-alone-together.vercel.app';
 
+/**
+ * 처음 온 사람에게 짧은 입장 화면을 보여줄지. 들어갈 방과 '같이 앉기' 버튼만 있고, 닉네임·캐릭터는 무작위로 정해서 바로 들어가요.
+ * 토스 앱에서만 켜요 (toss-appinToss 브랜치, 2026-12-01): 혜택탭 '구경하고 5원 받기'로 오는 사람은 평균 24초 머물러서
+ * 긴 입장 화면을 다 보기 전에 나가요. 웹은 일부러 찾아온 사람이 많아서 지금처럼 다 고르고 들어가요.
+ */
+export const SHORT_INTRO_ENABLED = false;
+
 /** 브라우저 탭 제목: 기본 방은 사이트 제목, 다른 방은 방 이름을 앞에 */
 export const pageTitle = (room: { slug: string; name: string }) => (room.slug === DEFAULT_ROOM ? SITE.title : `${room.name} · ${SITE.name}`);
 

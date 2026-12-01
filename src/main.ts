@@ -12,6 +12,7 @@ import {
   PRIVATE_ROOMS_ENABLED,
   REPORTS_TO_HIDE,
   ROOM_SLUG_RE,
+  SHORT_INTRO_ENABLED,
   builtinRoom,
   emoteById,
   isNoiseId,
@@ -48,7 +49,7 @@ import { RoomTimeReporter } from './together/roomTime';
 import { SeatTimeReporter } from './together/seatTime';
 import { BREAK_MINUTES, FOCUS_MINUTES, SESSION_DONE_MIN_MS, sessionAt, watchSession, type SessionState } from './together/session';
 import { hasRoomRecord, hourLabel, roomTodaySentence, seatTraceLine } from './ui/together';
-import { Tips } from './ui/tips';
+import { Tips, type TipStep } from './ui/tips';
 import { AwayChatAlerts, chatNotifyState, turnOnChatNotify, type ChatNotifyState } from './ui/awayAlerts';
 import { UI, type RoomDraft } from './ui/ui';
 import { followVisualViewport } from './ui/viewport';
@@ -71,7 +72,8 @@ const ui = new UI(app);
 /** 기본 옷 그대로였던 프로필에 이번에 옷을 골라 입혔는지 (입장한 뒤 알려줘요) */
 const outfitVaried = store.varyDefaultOutfitOnce();
 const profile = store.getProfile();
-ui.showIntro(profile, store.hasSavedProfile());
+if (SHORT_INTRO_ENABLED && !store.hasSavedProfile()) ui.showShortIntro(profile);
+else ui.showIntro(profile, store.hasSavedProfile());
 ui.setSound(store.getSound());
 sound.enabled = store.getSound();
 
@@ -486,7 +488,7 @@ async function enter(p: store.Profile) {
   }
   if (firstVisit) {
     await wait(TIPS_DELAY_MS);
-    showTips();
+    showTips(SHORT_INTRO_ENABLED ? shortTipSteps() : allTipSteps());
   }
 }
 
@@ -495,46 +497,68 @@ async function enter(p: store.Profile) {
 const TIPS_DELAY_MS = 1600;
 const tips = new Tips();
 
-/** 기능 옆에 하나씩 붙이는 안내. 처음 왔을 때 한 번, ⚙️에서 다시 볼 수 있어요 */
-function showTips() {
-  tips.start(
-    [
-      {
-        emoji: '🪑',
-        title: '여기가 오늘 자리예요',
-        body: '다른 빈자리를 누르면 옮겨 앉고, 바닥을 누르면 그쪽으로 걸어가요.',
-        target: () => {
-          const me = world.avatars.get(self.id);
-          return me ? world.toScreen(me.position.clone().setY(2)) : null;
-        },
-      },
-      {
-        emoji: '⏱',
-        title: '정각에 같이 시작해요',
-        body: `매시 정각부터 ${FOCUS_MINUTES}분 집중하고 ${BREAK_MINUTES}분 쉬어요. 누르면 오늘 이 방 기록과 사람 많은 시간을 볼 수 있어요.`,
-        target: () => document.getElementById('session-btn'),
-      },
-      {
-        emoji: '💬',
-        title: '한마디 걸어 보기',
-        body: '보낸 말은 머리 위 말풍선으로 잠깐 떠요. 다른 사람을 눌러 "💬 귓속말"을 고르면 그 사람에게만 보여요. 남겨 두고 싶은 말은 📌로 방명록에 붙여요.',
-        target: () => document.getElementById('act-chat'),
-      },
-      {
-        emoji: '⎇',
-        title: '오늘 한 일 커밋하기',
-        body: '벽에 걸린 TV의 git log에 올라가요. 같은 방 사람들이 다 같이 봐요.',
-        target: () => document.getElementById('act-commit'),
-      },
-      {
-        emoji: '🎧',
-        title: '배경 소리 고르기',
-        body: '모닥불, 빗소리, 도서관 같은 소리로 바꿀 수 있어요. 나한테만 들려요.',
-        target: () => document.getElementById('noise-btn'),
-      },
-    ],
-    () => {},
-  );
+/** 기능 옆에 하나씩 붙이는 안내. 처음 왔을 때 한 번, ⚙️에서 다시 볼 수 있어요 (다시 볼 때는 늘 전부) */
+function showTips(steps: TipStep[] = allTipSteps()) {
+  tips.start(steps, () => {});
+}
+
+const seatTip = (): TipStep => ({
+  emoji: '🪑',
+  title: '여기가 오늘 자리예요',
+  body: '다른 빈자리를 누르면 옮겨 앉고, 바닥을 누르면 그쪽으로 걸어가요.',
+  target: () => {
+    const me = world.avatars.get(self.id);
+    return me ? world.toScreen(me.position.clone().setY(2)) : null;
+  },
+});
+
+const sessionTarget = () => document.getElementById('session-btn');
+
+/**
+ * 짧은 입장 화면을 켠 곳(SHORT_INTRO_ENABLED, 토스 앱)에서 처음 온 사람에게는 두 장만: 자리, 그리고 다시 올 이유(정각 모각코·오늘 칸·매일 올 시간).
+ * 잠깐 구경하러 온 사람이 많아서 메모 다섯 장을 다 넘기기 전에 나가요. 나머지는 ⚙️ '처음 안내 다시 보기'에 있어요.
+ * '바꾸고 들어가기'로 긴 입장 화면을 거쳐 들어와도 같아요 (입장 화면과 따로 정해서 단순하게)
+ */
+function shortTipSteps(): TipStep[] {
+  return [
+    seatTip(),
+    {
+      emoji: '⏱',
+      title: '정각마다 같이 시작해요',
+      body: `매시 정각부터 ${FOCUS_MINUTES}분 집중하고 ${BREAK_MINUTES}분 쉬어요. 한 번 끝까지 하면 오늘 칸이 하나 채워져요. 누르면 매일 올 시간도 정해 둘 수 있어요.`,
+      target: sessionTarget,
+    },
+  ];
+}
+
+function allTipSteps(): TipStep[] {
+  return [
+    seatTip(),
+    {
+      emoji: '⏱',
+      title: '정각에 같이 시작해요',
+      body: `매시 정각부터 ${FOCUS_MINUTES}분 집중하고 ${BREAK_MINUTES}분 쉬어요. 누르면 오늘 이 방 기록과 사람 많은 시간을 볼 수 있어요.`,
+      target: sessionTarget,
+    },
+    {
+      emoji: '💬',
+      title: '한마디 걸어 보기',
+      body: '보낸 말은 머리 위 말풍선으로 잠깐 떠요. 다른 사람을 눌러 "💬 귓속말"을 고르면 그 사람에게만 보여요. 남겨 두고 싶은 말은 📌로 방명록에 붙여요.',
+      target: () => document.getElementById('act-chat'),
+    },
+    {
+      emoji: '⎇',
+      title: '오늘 한 일 커밋하기',
+      body: '벽에 걸린 TV의 git log에 올라가요. 같은 방 사람들이 다 같이 봐요.',
+      target: () => document.getElementById('act-commit'),
+    },
+    {
+      emoji: '🎧',
+      title: '배경 소리 고르기',
+      body: '모닥불, 빗소리, 도서관 같은 소리로 바꿀 수 있어요. 나한테만 들려요.',
+      target: () => document.getElementById('noise-btn'),
+    },
+  ];
 }
 
 /** 장소마다 먼저 앉혀줄 자리 (카페는 창가 바, 서버실은 랙 앞 바닥…) */
@@ -544,10 +568,13 @@ const FIRST_SEAT: Record<PlaceId, SeatKind> = { cafe: 'stool', serverroom: 'floo
 function autoSeat(first: boolean) {
   const taken = takenSeats();
   const free = SEATS.filter((s) => !taken.has(s.id));
-  const seat = free.find((s) => s.kind === FIRST_SEAT[room.place]) ?? free[0];
+  // 이 방에서 지난번에 앉았던 자리가 비어 있으면 거기로. 다시 왔을 때 '내 자리'가 있다는 느낌을 줘요
+  const lastSeatId = store.getLastSeat(room.slug);
+  const lastSeat = free.find((s) => s.id === lastSeatId);
+  const seat = lastSeat ?? free.find((s) => s.kind === FIRST_SEAT[room.place]) ?? free[0];
   if (seat) {
     sitAt(seat.id);
-    if (first) ui.toast(`${seat.label}에 앉을게요. 다른 자리를 누르면 옮길 수 있어요.`);
+    if (first) ui.toast(lastSeat ? `지난번에 앉았던 ${seat.label}에 다시 앉을게요.` : `${seat.label}에 앉을게요. 다른 자리를 누르면 옮길 수 있어요.`);
   } else {
     ui.toast('자리가 다 찼어요. 서서 코딩해도 괜찮아요.');
     moveTo(SPOTS.idle.x, SPOTS.idle.z);
@@ -738,6 +765,7 @@ function sitAt(id: string) {
   useBusy = false;
   self.seat = id;
   self.seatAt = Date.now();
+  store.setLastSeat(room.slug, id);
   self.x = s.x;
   self.z = s.z;
   meAvatar().goTo(s.x, s.z, id);
@@ -1348,7 +1376,7 @@ async function openArcade(game: GameId | null = null, onClosed?: () => void) {
 function openArcadeFromUrl(game: GameId | null, firstVisit: boolean) {
   void openArcade(game, () => {
     history.replaceState(null, '', roomAddress(room.slug));
-    if (firstVisit) window.setTimeout(showTips, TIPS_DELAY_MS);
+    if (firstVisit) window.setTimeout(() => showTips(), TIPS_DELAY_MS);
   });
 }
 
@@ -1517,7 +1545,7 @@ ui.bind({
   onSyncShare: () => void shareSyncLink(),
   onSyncOpenExternal: openSyncExternal,
   onSyncPreview: (code) => deviceSync!.preview(code),
-  onReplayTips: showTips,
+  onReplayTips: () => showTips(),
   onWave: (id) => {
     emote('wave', id);
     const a = world.avatars.get(id);
