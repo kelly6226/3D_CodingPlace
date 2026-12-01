@@ -4,6 +4,7 @@
 import { FIRST_GOAL_MINUTES } from '../config';
 import { h } from './dom';
 import { hourLabel } from './together';
+import { elapsedText } from './timeText';
 import { clockText, type SessionState } from '../together/session';
 
 export interface TimerView {
@@ -16,13 +17,8 @@ export interface TimerView {
   firstGoalLeftMs: number | null;
 }
 
-/** 오늘 쌓은 시간: '1시간 5분', '12분', 1분 전엔 '방금 시작' */
-function todayText(ms: number): string {
-  const min = Math.floor(ms / 60e3);
-  if (min < 1) return '방금 시작';
-  if (min < 60) return `${min}분`;
-  return min % 60 === 0 ? `${Math.floor(min / 60)}시간` : `${Math.floor(min / 60)}시간 ${min % 60}분`;
-}
+/** HUD의 '오늘 N분째'와 같이 1분부터 보여줘요 */
+const TODAY_SHOWN_FROM_MS = 60e3;
 
 export class TimerScreen {
   private dialog: HTMLDialogElement | null = null;
@@ -81,8 +77,9 @@ export class TimerScreen {
     this.phase.textContent = focusing ? '같이 집중하는 중' : '쉬는 시간';
     this.clock.textContent = clockText(session.endsAt - now);
     this.next.textContent = focusing ? `${hourLabel(session.hour)} 정각 모각코` : `${hourLabel((session.hour + 1) % 24)} 정각에 다시 시작해요`;
-    this.people.textContent = view.peopleHere > 1 ? `지금 ${view.peopleHere}명이 같이 있어요` : '지금은 혼자예요. 누가 들어오면 알려드려요';
-    this.today.textContent = `오늘 ${todayText(view.studyTodayMs)}`;
+    this.people.textContent = view.peopleHere > 1 ? `지금 ${view.peopleHere}명이 같이 있어요` : '지금은 혼자예요';
+    this.today.hidden = view.studyTodayMs < TODAY_SHOWN_FROM_MS;
+    this.today.textContent = `오늘 ${elapsedText(view.studyTodayMs)}째`;
     this.goal.hidden = view.firstGoalLeftMs === null;
     if (view.firstGoalLeftMs !== null) this.goal.textContent = `첫 ${FIRST_GOAL_MINUTES}분까지 ${clockText(view.firstGoalLeftMs)}`;
   }

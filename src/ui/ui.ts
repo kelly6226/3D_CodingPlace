@@ -66,6 +66,7 @@ import { renderSyncSheet, syncSheetTitle, type SyncArrival } from './syncSheet';
 import { logClick } from '../usageLog';
 import { addDaysKst, currentStreak } from '../studyDays';
 import { TimerScreen } from './timerScreen';
+import { elapsedText } from './timeText';
 import { canShareLink, isKakaoInApp } from '../sync/env';
 import type { SyncOutcome, SyncPreviewResult, SyncState } from '../sync/deviceSync';
 import {
@@ -453,7 +454,7 @@ export class UI {
    * 닉네임·캐릭터는 처음 정해 둔 무작위 값 그대로 들어가고, 고르고 싶으면 긴 입장 화면으로 바꿔요.
    */
   showShortIntro(profile: Profile) {
-    const btn = h('button', { class: 'enter', id: 'enter', disabled: true }, '문 여는 중…');
+    const btn = h('button', { class: 'enter enter-plain', id: 'enter', disabled: true }, '문 여는 중…');
     const bar = h('i');
     const form = h(
       'form',
@@ -2357,14 +2358,6 @@ function studyLevel(ms: number): 0 | 1 | 2 | 3 | 4 {
   if (min < 90) return 2;
   if (min < 180) return 3;
   return 4;
-}
-
-export function elapsedText(ms: number) {
-  const min = Math.floor(Math.max(0, ms) / 60e3);
-  if (min < 1) return '방금';
-  if (min < 60) return `${min}분`;
-  const rest = min % 60;
-  return rest === 0 ? `${Math.floor(min / 60)}시간` : `${Math.floor(min / 60)}시간 ${rest}분`;
 }
 
 export function ago(at: number) {
