@@ -562,10 +562,13 @@ const FIRST_SEAT: Record<PlaceId, SeatKind> = { cafe: 'stool', serverroom: 'floo
 function autoSeat(first: boolean) {
   const taken = takenSeats();
   const free = SEATS.filter((s) => !taken.has(s.id));
-  const seat = free.find((s) => s.kind === FIRST_SEAT[room.place]) ?? free[0];
+  // 이 방에서 지난번에 앉았던 자리가 비어 있으면 거기로. 다시 왔을 때 '내 자리'가 있다는 느낌을 줘요
+  const lastSeatId = store.getLastSeat(room.slug);
+  const lastSeat = free.find((s) => s.id === lastSeatId);
+  const seat = lastSeat ?? free.find((s) => s.kind === FIRST_SEAT[room.place]) ?? free[0];
   if (seat) {
     sitAt(seat.id);
-    if (first) ui.toast(`${seat.label}에 앉을게요. 다른 자리를 누르면 옮길 수 있어요.`);
+    if (first) ui.toast(lastSeat ? `지난번에 앉았던 ${seat.label}에 다시 앉을게요.` : `${seat.label}에 앉을게요. 다른 자리를 누르면 옮길 수 있어요.`);
   } else {
     ui.toast('자리가 다 찼어요. 서서 코딩해도 괜찮아요.');
     moveTo(SPOTS.idle.x, SPOTS.idle.z);
@@ -774,6 +777,7 @@ function sitAt(id: string) {
   useBusy = false;
   self.seat = id;
   self.seatAt = Date.now();
+  store.setLastSeat(room.slug, id);
   self.x = s.x;
   self.z = s.z;
   meAvatar().goTo(s.x, s.z, id);
