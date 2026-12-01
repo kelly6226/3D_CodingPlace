@@ -45,9 +45,9 @@ export const SHORT_INTRO_ENABLED = true;
 
 /**
  * 사용 기록(src/usageLog.ts)을 앱인토스 Analytics로 보낼지. 토스 브랜치에만 있는 값이에요.
- * 켜기 전에 토스용 처리방침(public/privacy-toss.html)에 이 기록을 적어 둬야 해요.
+ * 토스용 처리방침(public/privacy-toss.html)에 적고 2026-12-01부터 켜요. 기록 항목을 바꾸면 처리방침도 같이 고쳐요.
  */
-export const USAGE_LOG_ENABLED = false;
+export const USAGE_LOG_ENABLED = true;
 
 /** 브라우저 탭 제목: 기본 방은 사이트 제목, 다른 방은 방 이름을 앞에 */
 export const pageTitle = (room: { slug: string; name: string }) => (room.slug === DEFAULT_ROOM ? SITE.title : `${room.name} · ${SITE.name}`);
